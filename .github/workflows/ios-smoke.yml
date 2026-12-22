@@ -57,9 +57,6 @@ jobs:
           PID=$(xcrun simctl launch "$UDID" app.zeroed.app | awk '{print $NF}')
           echo "launched pid $PID"
           sleep 25
-          mkdir -p "$RUNNER_TEMP/shots"
-          xcrun simctl io "$UDID" enumerate || true
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/duo.png"
           # A simulator app is an ordinary process on the host.
           if ! kill -0 "$PID" 2>/dev/null; then
             echo "::error::The app launched and then died."
@@ -67,6 +64,13 @@ jobs:
             exit 1
           fi
           echo "still running after 25s"
+          # The Duo has two displays and simctl won't pick one; its refusal lists them.
+          mkdir -p "$RUNNER_TEMP/shots"
+          IDS=$(xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/duo.png" 2>&1 | sed -nE 's/.*--display=([0-9]+) .*/\1/p' || true)
+          for id in $IDS; do
+            xcrun simctl io "$UDID" screenshot --display="$id" "$RUNNER_TEMP/shots/duo-$id.png" || true
+          done
+          ls -l "$RUNNER_TEMP/shots"
       - name: Upload the screenshot
         if: always()
         uses: actions/upload-artifact@v4
