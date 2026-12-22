@@ -1373,8 +1373,11 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
           onDone={dismissFinished}
         />
       )}
-      <div className="page page--rail">
-       <div className="page__main">
+      <div className="page page--spread">
+       <div className="page__main spread">
+        {/* Two pages where there's room: the week on the left, its sessions on
+            the right. On a phone they simply follow each other. */}
+        <div className="spread__a">
 
         {/* Week pager — the one header. Arrows are 44px targets. */}
         <div className="pager">
@@ -1551,7 +1554,13 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
                 onPreview={() => setWeekOffset(1)}
               />
             )}
+          </>
+        ) : null}
+        </div>
 
+        <div className="spread__b">
+        {wOffset === 0 || viewingUpcoming ? (
+          <>
             {/* Sessions */}
             {loading && liveList.length === 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1672,6 +1681,7 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
             onTapSession={() => navigate('/app/history')}
           />
         ) : null}
+        </div>
        </div>
       </div>
 

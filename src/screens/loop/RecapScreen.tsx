@@ -99,8 +99,9 @@ export function RecapScreen({ athleteId }: { athleteId: string }) {
 
   return (
     <div className="screen with-nav">
-      <div className="page page--rail">
-       <div className="page__main">
+      <div className="page page--spread">
+       <div className="page__main spread">
+        <div className="spread__a">
         <PageHeader eyebrow="Weekly recap" title={fmtRange(recap.weekStart, recap.weekEnd)} onBack={back} />
 
         {/* The call — the directive for next week, the headline of the recap. */}
@@ -145,6 +146,9 @@ export function RecapScreen({ athleteId }: { athleteId: string }) {
           </div>
         </div>
 
+        </div>
+
+        <div className="spread__b">
         {/* What moved — the reads that shifted this week. */}
         {recap.movements.length > 0 && (
           <div className="section">
@@ -180,6 +184,7 @@ export function RecapScreen({ athleteId }: { athleteId: string }) {
         <Button variant="outline" full onClick={() => navigate('/app/coach')}>
           Ask the coach about this week →
         </Button>
+        </div>
        </div>
       </div>
     </div>

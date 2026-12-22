@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### iPhone Duo
+
+- **Closed (466x678).** The clock and camera take a strip down the side, so the tab bar stands up inside it and the bottom of the screen goes back to content. Every screen and overlay now respects the left and right safe areas. On short screens Discard sits beside Complete.
+- **Open, landscape (951x669).** Two pages with the gutter on the crease: week | sessions, phase | plan, read | conversation, sets | rest clock and session map. Sheets open as the right-hand page. The same two pages replace the half-empty desktop layouts of Train, Program, Recap, History, You and Goals.
+- **Open, portrait (669x951).** One wider column. The interval timer keeps the dial above the crease and the controls below, so it works half-folded on a bench.
+- **Workout rail** (Duo and desktop): stays put while the sets scroll, and gains -30/+30 and a tap-to-jump session list.
+- Folding mid-set keeps what you typed.
+- **iOS:** adopts the scene lifecycle. Full screen on Duo needs the iOS 27.1 SDK: set the repo variable `IOS_RUNNER=xcode-27` (see `docs/ios-releases.md`).
+
 ### Passive progress: every set is evidence, tests are confirmations (tracks_v1)
 
 Plan and reasoning: [`docs/passive-progress-plan.md`](docs/passive-progress-plan.md). Behind `athlete.flags.tracks_v1`, like the rest of goals. No schema change.

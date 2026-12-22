@@ -90,8 +90,9 @@ export function GoalsScreen({ athleteId }: { athleteId: string }) {
 
   return (
     <div className="screen with-nav">
-      <div className="page">
-        <div className="page__main">
+      <div className="page page--spread">
+        <div className="page__main spread">
+          <div className="spread__a">
           <PageHeader eyebrow={weekLine ?? 'The aim'} title="Goals" />
           {meta?.goals && (
             <button type="button" className="northstar" onClick={() => navigate('/app/profile')}>
@@ -151,6 +152,13 @@ export function GoalsScreen({ athleteId }: { athleteId: string }) {
                 </button>
               )}
 
+            </>
+          )}
+          </div>
+
+          <div className="spread__b">
+          {goals.length > 0 && (
+            <>
               {lanes.map((lane) => (
                 <div key={lane.name} className="card fade-rise goals-lane">
                   <div className="goals-lane__h">
@@ -210,6 +218,7 @@ export function GoalsScreen({ athleteId }: { athleteId: string }) {
             </span>
             <span className="program-edit-cta__chev">›</span>
           </button>
+          </div>
         </div>
       </div>
     </div>

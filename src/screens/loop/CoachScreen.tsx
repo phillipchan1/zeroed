@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { useCachedLoader } from '../../lib/cache'
 import { invalidateLoopViews } from '../../lib/loopCache'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { SPLIT_QUERY } from '../../lib/foldable'
 import {
   InsightCard, Markdown, SectionHeader, Skeleton, StatusCounts,
   ChatComposer, TypingDots,
@@ -160,7 +161,7 @@ const CoachDock = memo(function CoachDock({ ready, busy, placeholder, onSend, on
 
 export function CoachScreen({ athleteId }: { athleteId: string }) {
   const navigate = useNavigate()
-  const isDesktop = useMediaQuery('(min-width: 1000px)')
+  const isDesktop = useMediaQuery(SPLIT_QUERY)
 
   // Offline-first: paints from the held view on the first frame, revalidates
   // behind it. `loading` is true only on the very first visit ever.
@@ -246,6 +247,9 @@ export function CoachScreen({ athleteId }: { athleteId: string }) {
 
   // The read is a full-screen layer on a phone: Escape closes it, and focus
   // follows it in and back out.
+  // Unfolding puts the read on the left page, so the layer it was in is over:
+  // folding again must not bring it back on top of the conversation.
+  useEffect(() => { if (isDesktop) setReadOpen(false) }, [isDesktop])
   useEffect(() => {
     if (!readOpen) return
     closeRef.current?.focus()

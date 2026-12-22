@@ -2791,6 +2791,11 @@ export function WorkoutScreen({
 
   // Desktop rail context: the exercise whose field was last focused.
   const activeEx = exercises[activeExIdx]
+  const nudgeRest = (dir: -1 | 1) => {
+    const next = adjustRest(restLeft, dir)
+    setRestTotal(next)
+    setRestEndsAt(Date.now() + next * 1000)
+  }
   const activeInsight = activeEx?.insight_id ? insightMap[activeEx.insight_id] : undefined
 
   return (
@@ -2818,7 +2823,7 @@ export function WorkoutScreen({
           >
             <ChevronLeft size={24} strokeWidth={2} />
           </button>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="workout-title" style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontSize: 'var(--fs-base)', fontWeight: 700, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {routine.name}
             </p>
@@ -3236,21 +3241,48 @@ export function WorkoutScreen({
            <p className="rail__head">Rest</p>
            {restEndsAt != null && restLeft > 0 ? (
              <>
-               <p className="num rail__timer">{formatRest(restLeft)}</p>
-               <button
-                 type="button"
-                 className="btn btn--ghost"
-                 style={{ height: 32, fontSize: 12, padding: '0 8px', color: 'var(--text-dim)' }}
-                 onClick={() => setRestEndsAt(null)}
-               >
-                 Skip rest
-               </button>
+               <p className="num rail__timer" role="timer" aria-label={`Rest, ${restLeft} seconds left`}>{formatRest(restLeft)}</p>
+               <div className="meter rail__meter" aria-hidden="true">
+                 <div
+                   className="meter__fill"
+                   style={{ background: 'var(--computing)', width: restTotal > 0 ? `${Math.max(0, Math.min(100, (1 - restLeft / restTotal) * 100))}%` : '0%' }}
+                 />
+               </div>
+               <div className="rail__rest">
+                 <button type="button" aria-label="30 seconds less rest" onClick={() => nudgeRest(-1)}>−30</button>
+                 <button type="button" aria-label="30 seconds more rest" onClick={() => nudgeRest(1)}>+30</button>
+                 <button type="button" aria-label="Skip rest" onClick={() => setRestEndsAt(null)}>Skip</button>
+               </div>
              </>
+           ) : restUp ? (
+             <p className="rest-up__text">Rest's up · next set</p>
            ) : (
              <p className="text-xs text-dim" style={{ lineHeight: 1.5 }}>
                Idle. Completing a set starts a clock sized to the lift.
              </p>
            )}
+         </div>
+
+         {/* The whole session at a glance: how far through, and a way to jump. */}
+         <div className="rail__block">
+           <p className="rail__head">Session</p>
+           {exercises.map((ex, i) => {
+             const logs = setLogs[i] ?? []
+             const done = logs.filter(isLogged).length
+             return (
+               <button
+                 key={i}
+                 type="button"
+                 className={`rail__lift${i === activeExIdx ? ' rail__lift--on' : ''}`}
+                 onClick={() => document.getElementById(`ex-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+               >
+                 <span className="rail__lift-name">{intervalPlanFor(ex, skillBlocksOn()) ? intervalTitle(ex.name) : ex.name}</span>
+                 <span className={`num rail__lift-n${logs.length > 0 && done === logs.length ? ' rail__lift-n--done' : ''}`}>
+                   {done}/{logs.length}
+                 </span>
+               </button>
+             )
+           })}
          </div>
 
          {activeEx && (
@@ -3275,13 +3307,7 @@ export function WorkoutScreen({
       </div>
 
       {/* Bottom complete bar */}
-      <div
-        style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0, padding: '12px 16px',
-          paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
-          background: 'var(--ground)', borderTop: '1px solid var(--line)',
-        }}
-      >
+      <div className="workout-footer">
         <div className="workout-footer__inner">
           {/* Rest timer (mobile; desktop surfaces it in the rail instead). Docked in
               the footer, above Complete: floating, it sat over the set list and
@@ -3295,11 +3321,7 @@ export function WorkoutScreen({
                 type="button"
                 className="rest-pill__step"
                 aria-label="30 seconds less rest"
-                onClick={() => {
-                  const next = adjustRest(restLeft, -1)
-                  setRestTotal(next)
-                  setRestEndsAt(Date.now() + next * 1000)
-                }}
+                onClick={() => nudgeRest(-1)}
               >
                 −30
               </button>
@@ -3308,11 +3330,7 @@ export function WorkoutScreen({
                 type="button"
                 className="rest-pill__step"
                 aria-label="30 seconds more rest"
-                onClick={() => {
-                  const next = adjustRest(restLeft, 1)
-                  setRestTotal(next)
-                  setRestEndsAt(Date.now() + next * 1000)
-                }}
+                onClick={() => nudgeRest(1)}
               >
                 +30
               </button>

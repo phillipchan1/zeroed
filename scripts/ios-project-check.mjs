@@ -76,6 +76,15 @@ if (plist) {
   if (/<key>UIRequiresFullScreen<\/key>\s*<true\/>/.test(plist)) {
     ok('Info.plist UIRequiresFullScreen=true (ITMS-90474, portrait-only iPad)')
   } else fail('Info.plist UIRequiresFullScreen')
+
+  const swift = read('ios/App/App/AppDelegate.swift') ?? ''
+  if (
+    plist.includes('<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>')
+    && /<key>UISceneStoryboardFile<\/key>\s*<string>Main<\/string>/.test(plist)
+    && /class SceneDelegate: UIResponder, UIWindowSceneDelegate/.test(swift)
+  ) {
+    ok('scene lifecycle declared (required to launch when built with the iOS 27 SDK)')
+  } else fail('scene lifecycle', 'Info.plist scene manifest and SceneDelegate must both exist')
 }
 
 const podfile = read('ios/App/Podfile')

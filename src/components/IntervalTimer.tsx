@@ -330,6 +330,9 @@ export function IntervalTimer({ name, plan, lastInSession, onProgress, onClose }
           your peripheral vision with your head down on the bike. */}
       {!paused && view.index > 0 && <div key={`flash-${view.index}`} className="ivl__flash" aria-hidden />}
 
+      {/* Two groups, the clock and its controls, so an open Duo can put one on
+          each side of its crease. Everywhere else they lay out as one column. */}
+      <div className="ivl__a">
       <div className="ivl__top">
         <button
           type="button"
@@ -407,6 +410,9 @@ export function IntervalTimer({ name, plan, lastInSession, onProgress, onClose }
         </LockOn>
       </button>
 
+      </div>
+
+      <div className="ivl__b">
       <p className="ivl__next">{paused ? 'Tap the dial to resume' : nextLine(timeline, view.index)}</p>
 
       {/* Every round in the block, banked ones filled. Sets sit apart. */}
@@ -440,6 +446,7 @@ export function IntervalTimer({ name, plan, lastInSession, onProgress, onClose }
         <button type="button" className="ivl__ctl" onClick={skip} aria-label="Skip to the next phase">
           <SkipForward size={22} strokeWidth={2} />
         </button>
+      </div>
       </div>
     </div>
   )

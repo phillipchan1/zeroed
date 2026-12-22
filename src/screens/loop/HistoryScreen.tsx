@@ -339,7 +339,7 @@ export function HistoryScreen({ athleteId }: { athleteId: string }) {
 
   return (
     <div className="screen with-nav">
-      <div className="page"><div className="page__main">
+      <div className="page page--spread"><div className="page__main">
         <PageHeader
           eyebrow="The log"
           title="History"
@@ -363,7 +363,7 @@ export function HistoryScreen({ athleteId }: { athleteId: string }) {
             </p>
           </div>
         ) : (
-          <div className="stagger">{weeks.map((wk) => (
+          <div className="stagger log-weeks">{weeks.map((wk) => (
             <div key={wk.weekEnding} style={{ marginBottom: 28 }}>
               <div className="section__head">
                 <SectionHeader>{fmtRange(wk.weekStart, wk.weekEnding)}</SectionHeader>

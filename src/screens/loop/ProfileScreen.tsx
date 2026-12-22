@@ -316,8 +316,9 @@ export function ProfileScreen({ athleteId, athleteName }: ProfileScreenProps) {
 
   return (
     <div className="screen with-nav">
-      <div className="page">
-       <div className="page__main">
+      <div className="page page--spread">
+       <div className="page__main spread">
+        <div className="spread__a">
         <PageHeader title={athleteName ?? 'You'} />
 
         {/* The target — the one thing on this screen that's about ambition
@@ -395,6 +396,9 @@ export function ProfileScreen({ athleteId, athleteName }: ProfileScreenProps) {
           </div>
         </div>
 
+        </div>
+
+        <div className="spread__b">
         <TrainingMaxes athleteId={athleteId} unit={unit} />
 
         {tracksOn() && age && (
@@ -517,6 +521,7 @@ export function ProfileScreen({ athleteId, athleteName }: ProfileScreenProps) {
           <LogOut size={18} strokeWidth={1.75} style={{ marginRight: 8 }} />
           {signingOut ? 'Signing out…' : 'Sign out'}
         </Button>
+        </div>
        </div>
       </div>
 

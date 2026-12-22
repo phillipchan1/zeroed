@@ -47,3 +47,40 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// Apps built with the iOS 27 SDK don't launch without a scene delegate, and that
+/// SDK (27.1) is what gives the app the whole screen on iPhone Duo. The window and
+/// Capacitor's view controller still come from Main.storyboard, named in
+/// Info.plist's scene manifest. Lives in this file so the Xcode project needs no
+/// new file reference.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        // A cold launch from a link delivers it here, not through the methods below.
+        forward(connectionOptions.urlContexts)
+        connectionOptions.userActivities.forEach(forward)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        forward(URLContexts)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        forward(userActivity)
+    }
+
+    // With scenes, UIKit stops calling the app delegate's URL methods. Capacitor 6
+    // only listens there, so hand them on.
+    private func forward(_ contexts: Set<UIOpenURLContext>) {
+        for context in contexts {
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url, options: [:])
+        }
+    }
+
+    private func forward(_ activity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: activity, restorationHandler: { _ in })
+    }
+
+}

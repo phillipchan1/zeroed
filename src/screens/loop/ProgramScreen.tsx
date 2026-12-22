@@ -297,8 +297,9 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
   return (
     <div className="screen with-nav">
       <PullToRefresh onRefresh={pullRefresh}>
-      <div className="page">
-       <div className="page__main">
+      <div className="page page--spread">
+       <div className="page__main spread">
+        <div className="spread__a">
         <PageHeader
           eyebrow="The plan"
           title="Program"
@@ -331,7 +332,7 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
 
               <PhaseArc currentIdx={currentIdx} />
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 26 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px 8px', marginTop: 26 }}>
                 <span className="readout" style={{ color: 'var(--signal)' }}>
                   {phaseName}
                 </span>
@@ -386,6 +387,12 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
             )}
 
             {blockVolume && <BlockVolumeChart data={blockVolume} u={unitContext()} />}
+          </>
+        )}
+        </div>
+
+        {!loading && program && (
+          <div className="spread__b">
 
             {/* The steering wheel. This used to be a textarea at the bottom of
                 the Sessions accordion — three taps deep, one shot, no way to
@@ -548,7 +555,7 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
                 </Button>
               </Disclosure>
             )}
-          </>
+          </div>
         )}
        </div>
       </div>

@@ -74,6 +74,9 @@
   /* What the nav actually occupies: its content PLUS the home-indicator inset it
      pads itself by. Everything that sits above it reserves this, never 68px. */
   --nav-total: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  /* The sides the shell keeps clear: the camera strip, or the tab rail in it. */
+  --shell-l: env(safe-area-inset-left, 0px);
+  --shell-r: env(safe-area-inset-right, 0px);
   --tap:      48px;
   --tap-lg:   54px;
 
@@ -961,6 +964,7 @@ textarea.input {
 /* --- Navigation ----------------------------------------------------------- */
 
 .nav {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   position: fixed;
   bottom: 0;
   left: 0;
@@ -1322,12 +1326,12 @@ textarea.input {
 .set-row--done .set-row__rpe { border-color: #232323; }
 
 /* Column templates per tracking type. Mobile omits the Previous column; the
-   ≥720px override slots it in (the cell itself is display:none until then). */
+   ≥600px override slots it in, except on an open Duo, where the list is one page (the cell itself is display:none until then). */
 .set-grid--wr   { grid-template-columns: 26px 1fr 1fr 60px 52px; }
 .set-grid--time { grid-template-columns: 26px 1fr 60px 52px; }
 .set-grid--dist { grid-template-columns: 26px 1fr 52px; }
 
-@media (min-width: 720px) {
+@media (min-width: 600px) and (max-width: 839.98px), (min-width: 840px) and (max-height: 499.98px), (min-width: 1000px) {
   .set-grid--wr   { grid-template-columns: 30px 84px 1fr 1fr 60px 52px; }
   .set-grid--time { grid-template-columns: 30px 84px 1fr 60px 52px; }
   .set-grid--dist { grid-template-columns: 30px 84px 1fr 52px; }
@@ -1344,7 +1348,7 @@ textarea.input {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@media (min-width: 720px) {
+@media (min-width: 600px) and (max-width: 839.98px), (min-width: 840px) and (max-height: 499.98px), (min-width: 1000px) {
   .set-row__prev  { display: block; }
   .set-head__prev { display: block; }
 }
@@ -1459,6 +1463,7 @@ textarea.input {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   z-index: 200;
   animation: sheet-fade var(--dur-fast) var(--ease-out);
 }
@@ -1539,6 +1544,17 @@ textarea.input {
   margin: var(--sp-5) calc(var(--sp-5) * -1) 0;
   padding: var(--sp-4) var(--sp-5) 2px;
   background: linear-gradient(to bottom, rgba(26,26,26,0), var(--surface) 24%);
+}
+/* The sheet's own bottom padding sits below the pinned actions, and content
+   scrolled past showed through it. */
+.sheet-actions::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
 }
 
 /* --- Mono slider (orientation training-context inputs) -------------------- */
@@ -1971,6 +1987,17 @@ textarea.input {
 
 .workout-rail { display: none; }
 
+.workout-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px))
+           calc(16px + env(safe-area-inset-left, 0px));
+  background: var(--ground);
+  border-top: 1px solid var(--line);
+}
+
 .workout-footer__inner {
   max-width: 640px;
   margin: 0 auto;
@@ -1980,7 +2007,7 @@ textarea.input {
   .workout-col { max-width: 600px; }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 840px) and (min-height: 500px) {
   /* Context rail: live rest clock + why-this-exercise, instead of the floating
      pill and modal sheet. The instrument's side panel. */
   .workout-rail {
@@ -1990,8 +2017,14 @@ textarea.input {
     border-left: 1px solid var(--line);
     padding: 24px 20px;
     overflow-y: auto;
+    /* The page scrolls, not the panes: without sticking, the rest clock rode up
+       off the screen by the second lift. 72px is the session header. */
+    position: sticky;
+    top: calc(72px + env(safe-area-inset-top, 0px));
+    align-self: flex-start;
+    max-height: calc(100dvh - 72px - 150px - env(safe-area-inset-top, 0px));
   }
-  .rest-pill { display: none; }  /* the rail owns rest state on desktop */
+  .rest-pill, .rest-up { display: none; }  /* the rail owns rest state on desktop */
 }
 
 .rail__block {
@@ -2016,6 +2049,42 @@ textarea.input {
   color: var(--computing);
   margin-bottom: 10px;
 }
+.meter.rail__meter { height: 3px; margin-bottom: 12px; }
+.rail__rest { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rail__rest button {
+  min-height: 44px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  color: var(--computing);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rail__rest button:active { background: rgba(90, 143, 184, 0.16); }
+.rail__lift {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.rail__lift--on { color: var(--text); font-weight: 600; }
+.rail__lift-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail__lift-n { flex-shrink: 0; font-size: var(--fs-xs); }
+.rail__lift-n--done { color: var(--confirmed); }
+/* Jumping to a lift must land below the sticky session header. */
+.workout-list [id^='ex-'] { scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px)); }
 
 /* Stack expand/collapse toggle — quiet mono, the read is secondary to the chat */
 .stack-toggle {
@@ -2591,7 +2660,7 @@ button.coach-read-toggle { cursor: pointer; }
 /* The mobile-only close bar of the full-screen read. */
 .coach-read__bar { display: none; }
 
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 840px) and (min-height: 500px) {
   /* Desktop keeps the split layout — the read is the left column, always open —
      and the conversation is a column that holds its place while the left side
      scrolls: the composer never scrolls away from a long thread. (page padding
@@ -2607,7 +2676,7 @@ button.coach-read-toggle { cursor: pointer; }
   .coach-dock { padding-top: 12px; }
 }
 
-@media (max-width: 999px) {
+@media (max-width: 839.98px), (max-width: 999.98px) and (max-height: 499.98px) {
   /* The screen fills the gap between the status bar and the nav, and manages
      its own internal scroll instead of scrolling the whole page. */
   .coach-screen.with-nav {
@@ -2678,7 +2747,8 @@ button.coach-read-toggle { cursor: pointer; }
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding: 0 var(--sp-4) calc(env(safe-area-inset-bottom, 0px) + var(--sp-8));
+    padding: 0 calc(var(--sp-4) + env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + var(--sp-8))
+             calc(var(--sp-4) + env(safe-area-inset-left, 0px));
     animation: sheet-fade var(--dur-enter) var(--ease-out);
   }
   .coach-read.is-open .coach-read__bar {
@@ -2714,11 +2784,11 @@ button.coach-read-toggle { cursor: pointer; }
    keyboard up, or on a short screen, the reticle and the banner's second line
    give way. (What's waiting on you is one tap away again the moment the field
    loses focus.) */
-@media (max-width: 999px) {
+@media (max-width: 839.98px), (max-width: 999.98px) and (max-height: 499.98px) {
   body.is-typing .coach-presence,
   body.is-typing .coach-proposals { display: none; }
 }
-@media (max-width: 999px) and (max-height: 700px) {
+@media (max-width: 839.98px) and (max-height: 700px), (max-width: 999.98px) and (max-height: 499.98px) {
   .coach-presence { display: none; }
   .coach-proposals .banner__sub { display: none; }
 }
@@ -2739,7 +2809,7 @@ button.coach-read-toggle { cursor: pointer; }
 .conn-pill {
   position: fixed;
   top: calc(6px + env(safe-area-inset-top, 0px));
-  right: 10px;
+  right: calc(10px + var(--shell-r));
   z-index: 1000;
   display: inline-flex;
   align-items: center;
@@ -3540,6 +3610,7 @@ button.coach-read-toggle { cursor: pointer; }
    bottom of the screen with the tab bar. z-index sits above .nav (100) — at 60
    the actions rendered UNDERNEATH it. */
 .apply-confirm {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -4295,7 +4366,8 @@ button.coach-read-toggle { cursor: pointer; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px))
+           calc(24px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
   text-align: center;
   overflow: hidden;   /* the converging eyebrow starts wider than a 320px phone */
   background:
@@ -4718,7 +4790,8 @@ button.coach-read-toggle { cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px))
+           calc(20px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   background: var(--ground);
   overflow: hidden;
   user-select: none;
@@ -5912,3 +5985,184 @@ button.coach-read-toggle { cursor: pointer; }
 .ivl-output__grid .set-row__input { width: 100%; }
 .ivl-output .chip { border: 0; cursor: pointer; min-height: 24px; padding: 2px 10px; }
 .ivl-output .chip { text-transform: none; letter-spacing: 0.02em; }
+
+/* ==========================================================================
+   Foldables (iPhone Duo) and the widths between phone and desktop
+   Sizes, the side strip and the rail are explained in src/lib/foldable.ts.
+     closed          466x678  one column, tabs in the side strip
+     open, landscape 951x669  two pages, the gutter ON the crease ("book")
+     open, portrait  669x951  one wide column, bottom tabs
+   Last in the file on purpose: these override the phone rules above.
+   ========================================================================== */
+
+/* Every screen, inside the shell or not, stays out of the camera strip. Fixed
+   layers don't sit in #root's box, so each pads itself. */
+#root {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* --- The tab rail --------------------------------------------------------- */
+html[data-rail] {
+  --rail-w: 84px;
+  --nav-h: 0px;   /* nothing is taken off the bottom any more */
+}
+html[data-rail='end']   { --shell-r: max(var(--rail-w), env(safe-area-inset-right, 0px)); }
+html[data-rail='start'] { --shell-l: max(var(--rail-w), env(safe-area-inset-left, 0px)); }
+
+html[data-rail] .app-shell {
+  /* #root already pads by the inset; add only what the rail needs beyond it. */
+  padding-left: calc(var(--shell-l) - env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--shell-r) - env(safe-area-inset-right, 0px));
+}
+html[data-rail] .nav {
+  top: 0;
+  height: auto;
+  flex-direction: column;
+  justify-content: center;
+  /* Clear of the clock and camera at the head of the strip. */
+  padding: 120px 0 env(safe-area-inset-bottom, 0px);
+  background: var(--ground);
+  border-top: 0;
+}
+html[data-rail='end'] .nav   { left: auto; width: var(--shell-r); border-left: 1px solid var(--line); }
+html[data-rail='start'] .nav { right: auto; width: var(--shell-l); border-right: 1px solid var(--line); }
+html[data-rail] .nav__item { flex: 0 1 76px; border-top: 0; }
+html[data-rail] .nav__item--active::before { display: none; }
+/* The rail isn't between the composer and the keys, so it can stay. */
+html[data-rail] body.is-typing .nav { display: flex; }
+
+/* --- Short screens: a closed Duo, an SE ----------------------------------- */
+/* The rest row, Complete and Discard stacked took a third of the height and left
+   one set visible. Discard moves up beside Complete. */
+@media (max-width: 839.98px) and (max-height: 700px) {
+  .workout-footer { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .workout-footer__inner { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  .workout-footer__inner > .rest-pill,
+  .workout-footer__inner > .rest-up,
+  .workout-footer__inner > label { flex: 0 0 100%; margin-bottom: 8px !important; }
+  .workout-footer__inner > .btn { flex: 1 1 0; width: auto; }
+  .workout-footer__inner > .workout-discard { flex: 0 0 84px; width: 84px; margin: 0; padding: 0; line-height: 1.25; }
+}
+
+/* --- One wide column ------------------------------------------------------ */
+@media (min-width: 600px) and (max-width: 839.98px) {
+  .page { max-width: 640px; }
+  .obs-sheet__inner { width: 100%; max-width: 640px; margin-inline: auto; }
+}
+
+/* Groupings only; they become boxes when there's a crease to respect. */
+.ivl__a, .ivl__b { display: contents; }
+
+/* --- Two pages ------------------------------------------------------------ */
+/* .spread__a / .spread__b are plain blocks on a phone, in reading order. */
+@media (min-width: 1000px), (min-width: 840px) and (min-height: 500px) {
+  .page--spread { max-width: 1100px; }
+  .spread,
+  .log-weeks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+    align-items: start;
+  }
+  .spread__a, .spread__b { min-width: 0; }
+}
+
+/* The book: the crease is a 40pt band down the exact middle of the display.
+   Column one ends where it starts, so no card, control or line of text is ever
+   folded. Measured from the viewport, not the container, because the camera
+   strip makes the content area lopsided about the crease. */
+@media (min-width: 840px) and (max-width: 999.98px) and (min-height: 500px) {
+  :root {
+    --book-pad: 20px;
+    --crease: 40px;
+    --page-a: calc(50vw - var(--crease) / 2 - var(--book-pad) - var(--shell-l));
+  }
+  .page { max-width: none; padding: 24px 16px 40px var(--book-pad); }
+  .page--spread, .page--split { max-width: none; }
+  .page--split { display: grid; align-items: start; }
+  .page--split, .spread, .log-weeks {
+    grid-template-columns: var(--page-a) minmax(0, 1fr);
+    column-gap: var(--crease);
+  }
+  .coach-screen .coach-convo {
+    top: 16px;
+    height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    margin-top: 0; padding-top: 0; border-top: 0;
+  }
+
+  /* Workout: the sets on the left page; the clock, the lift and Complete on the
+     right, where nothing covers the row you're logging. */
+  /* 68px is the back button before it. */
+  .workout-title { max-width: calc(50vw - var(--crease) / 2 - 68px - env(safe-area-inset-left, 0px)); margin-right: auto; }
+  .workout-list { flex: 0 0 calc(50vw - var(--crease) / 2 - env(safe-area-inset-left, 0px)); padding-bottom: 48px; }
+  .workout-rail {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    margin-left: var(--crease);
+    border-left: 0;
+    padding: 20px 16px 20px 0;
+  }
+  .workout-footer {
+    left: calc(50vw + var(--crease) / 2);
+    padding-left: 0;
+    border-top: 0;
+  }
+
+  /* A sheet opens as the right-hand page: what you tapped stays in view on the
+     left instead of disappearing behind a panel that spans the crease. */
+  .obs-sheet { align-items: flex-end; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(10, 10, 10, 0.6); }
+  .obs-sheet__inner {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    width: calc(50vw - var(--crease) / 2 - env(safe-area-inset-right, 0px));
+    padding-top: calc(var(--sp-5) + env(safe-area-inset-top, 0px));
+    border-top: 0;
+    border-left: 1px solid #333;
+    border-radius: 20px 0 0 20px;
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.5);
+    animation-name: page-turn;
+  }
+  .obs-sheet__inner::before { display: none; }
+
+  /* Onboarding: the brand page on the left, the step on the right. */
+  .funnel-frame { display: flex; min-height: 100dvh; }
+  .funnel-frame__brand {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 calc(50vw - env(safe-area-inset-left, 0px));
+    padding: 40px;
+    border-right: 1px solid var(--line);
+  }
+  .funnel-frame__content { flex: 1; min-width: 0; }
+
+  .ivl:not(.ivl--finished) { flex-direction: row; align-items: stretch; gap: var(--crease); }
+  .ivl:not(.ivl--finished) .ivl__a {
+    display: flex; flex-direction: column; align-items: center;
+    flex: 0 0 calc(50vw - var(--crease) / 2 - 16px - env(safe-area-inset-left, 0px));
+  }
+  .ivl:not(.ivl--finished) .ivl__b {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    flex: 1; min-width: 0;
+  }
+  .ivl__dial { --dial: min(42vw, 100dvh - 200px, 400px); }
+  .ivl__glow { right: 50%; }
+}
+@keyframes page-turn {
+  from { transform: translateX(18px); }
+  to   { transform: none; }
+}
+
+/* Interval timer on a tall open Duo. The crease runs across the middle, so the
+   dial lives wholly above it and the controls below: half-folded on a bench it
+   reads as a clock standing up over its own buttons, and flat it's just a
+   well-spaced timer. No posture API needed (WebKit still flags it off). */
+@media (min-width: 600px) and (max-width: 839.98px) and (min-height: 840px) {
+  .ivl:not(.ivl--finished) .ivl__a,
+  .ivl:not(.ivl--finished) .ivl__b { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .ivl:not(.ivl--finished) .ivl__a { flex: 0 0 calc(50dvh - 28px - env(safe-area-inset-top, 0px)); }
+  .ivl:not(.ivl--finished) .ivl__b { flex: 1; margin-top: 40px; justify-content: center; }
+  .ivl__dial { --dial: min(84vw, 50dvh - 170px - env(safe-area-inset-top, 0px), 400px); }
+}

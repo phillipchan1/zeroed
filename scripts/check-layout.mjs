@@ -27,6 +27,20 @@ const BASE = process.env.PREVIEW_URL || 'http://127.0.0.1:5199'
 
 // The narrowest phone still in use, the common case, and a large phone.
 const WIDTHS = [320, 390, 430]
+// iPhone Duo in every pose. Its insets are lopsided (the clock and camera sit in a
+// strip down one side), so they're emulated for real: env() reads these values.
+// `crease` is the 40pt band across the middle of the open landscape display.
+const DUO = [
+  { name: 'Duo closed',         width: 466, height: 678, insets: { top: 0, right: 84, bottom: 34, left: 0 } },
+  { name: 'Duo closed, turned', width: 678, height: 466, insets: { top: 0, right: 84, bottom: 21, left: 0 } },
+  { name: 'Duo open',           width: 951, height: 669, insets: { top: 0, right: 84, bottom: 21, left: 0 }, crease: true },
+  { name: 'Duo open, flipped',  width: 951, height: 669, insets: { top: 0, right: 0, bottom: 21, left: 84 }, crease: true },
+  { name: 'Duo open, portrait', width: 669, height: 951, insets: { top: 50, right: 0, bottom: 34, left: 0 } },
+]
+const VIEWS = [
+  ...WIDTHS.map((width) => ({ name: `${width}px`, width, height: 844 })),
+  ...DUO,
+]
 // 100% is the default; 125% and 150% are the OS accessibility settings that the
 // px scale used to ignore entirely.
 const FONT_SCALES = [1, 1.25, 1.5]
@@ -57,13 +71,16 @@ const errors = []
 const notes = []
 
 /** Runs IN the page: everything geometric that can go wrong on a small screen. */
-function auditPage(minTap) {
+function auditPage({ minTap, insets, crease }) {
   const out = []
   const doc = document.documentElement
 
   // 1. The page must never scroll sideways. This is the rem failure mode.
-  if (doc.scrollWidth > doc.clientWidth + 1) {
-    out.push({ level: 'error', msg: `page scrolls horizontally (${doc.scrollWidth} > ${doc.clientWidth})` })
+  //    #root is the page's scroller, so the document itself never reports it.
+  for (const el of [doc, document.getElementById('root')]) {
+    if (el.scrollWidth > el.clientWidth + 1) {
+      out.push({ level: 'error', msg: `page scrolls horizontally (${el.scrollWidth} > ${el.clientWidth})` })
+    }
   }
 
   const describe = (el) => {
@@ -74,9 +91,12 @@ function auditPage(minTap) {
 
   // Content inside a horizontal scroller is SUPPOSED to extend past the
   // viewport — that is what the scroller is for. Only unscrolled content
-  // reaching past the right edge is a bug.
+  // reaching past the right edge is a bug. The page's own scrollers don't count:
+  // overflow-y: auto makes overflow-x compute to auto too, and treating #root as a
+  // horizontal scroller exempted every element on the page.
   const inScroller = (el) => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.matches('#root, .app-main')) continue
       const o = getComputedStyle(p).overflowX
       if (o === 'auto' || o === 'scroll') return true
     }
@@ -91,6 +111,19 @@ function auditPage(minTap) {
     // 2. Nothing may extend past the right edge of the viewport.
     if (rect.width > 0 && rect.right > doc.clientWidth + 1 && !inScroller(el)) {
       out.push({ level: 'error', msg: `overflows right edge by ${Math.round(rect.right - doc.clientWidth)}px: ${describe(el)}` })
+    }
+
+    // 2b. Duo: nothing but the tab rail in the camera strip, and nothing you read
+    //     or press on the crease. Leaves only: a page-wide wrapper is fine.
+    const leaf = el.matches('button, a[href], input, select, textarea') || (!el.children.length && el.textContent.trim())
+    if (leaf && !el.closest('.nav, .debug-reset') && !inScroller(el)) {
+      const w = doc.clientWidth
+      if ((insets?.right && rect.right > w - insets.right + 1) || (insets?.left && rect.left < insets.left - 1)) {
+        out.push({ level: 'error', msg: `under the camera strip: ${describe(el)}` })
+      }
+      if (crease && rect.left < w / 2 + 19 && rect.right > w / 2 - 19) {
+        out.push({ level: 'error', msg: `on the crease: ${describe(el)}` })
+      }
     }
 
     // 3. Text ACTUALLY cut off. Only `hidden`/`clip` cut anything — an element
@@ -129,15 +162,16 @@ function auditPage(minTap) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' })
 
-for (const scale of FONT_SCALES) {
-  for (const width of WIDTHS) {
-    const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2 })
+async function auditView(view) {
+    const { name: viewName, width, height, insets, crease } = view
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 })
     // Offline so the seeded cache is what renders, exactly like preview-loop.
     await ctx.route('**/placeholder.supabase.co/**', (r) => r.abort())
     await ctx.route('**/fonts.googleapis.com/**', (r) => r.abort())
     await ctx.route('**/fonts.gstatic.com/**', (r) => r.abort())
 
     const page = await ctx.newPage()
+    if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets })
     await page.goto(BASE)
     await page.evaluate(
       new Function(`${SEED_BLOCK}
@@ -148,27 +182,34 @@ for (const scale of FONT_SCALES) {
         localStorage.setItem('sb-placeholder-auth-token', JSON.stringify(SESSION))
       `),
     )
-    // The OS font setting, as the browser sees it: the root font size. This is
-    // the whole reason the scale is in rem.
-    await page.addStyleTag({ content: `html { font-size: ${16 * scale}px !important; }` })
-
     for (const [name, route] of ROUTES) {
       await page.goto(BASE + route)
       await page.waitForTimeout(900)
-      await page.addStyleTag({ content: `html { font-size: ${16 * scale}px !important; }` })
-      await page.waitForTimeout(250)
-      // 44px is the accessibility floor. At 100% this app aims at its own 48px
-      // token, but a target that grows with text should never be judged harshly
-      // for the scale it was asked to render at.
-      const found = await page.evaluate(auditPage, HARD_TAP)
-      for (const v of found) {
-        const line = `${name} @ ${width}px, ${Math.round(scale * 100)}% text — ${v.msg}`
-        ;(v.level === 'error' ? errors : notes).push(line)
+      // The OS font setting, as the browser sees it: the root font size. This is
+      // the whole reason the scale is in rem. One load, measured at every scale.
+      await page.addStyleTag({ content: 'html { font-size: var(--check-root) !important; }' })
+      for (const scale of FONT_SCALES) {
+        await page.evaluate((px) => document.documentElement.style.setProperty('--check-root', px), `${16 * scale}px`)
+        await page.waitForTimeout(250)
+        // 44px is the accessibility floor. At 100% this app aims at its own 48px
+        // token, but a target that grows with text should never be judged harshly
+        // for the scale it was asked to render at.
+        const found = await page.evaluate(auditPage, { minTap: HARD_TAP, insets, crease })
+        for (const v of found) {
+          const line = `${name} @ ${viewName}, ${Math.round(scale * 100)}% text — ${v.msg}`
+          ;(v.level === 'error' ? errors : notes).push(line)
+        }
       }
     }
     await ctx.close()
-  }
 }
+
+// A few pages at a time: enough to finish in under a minute, few enough that a
+// starved page doesn't get measured before it has laid out.
+const jobs = [...VIEWS]
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) await auditView(job)
+}))
 await browser.close()
 
 // The dev-only reset pill is fixed-position scaffolding, not product surface.
@@ -188,4 +229,4 @@ if (realErrors.length) {
   for (const v of realErrors) console.error(`  · ${v}`)
   process.exit(1)
 }
-console.log(`✓ layout holds across ${WIDTHS.length} widths × ${FONT_SCALES.length} font scales × ${ROUTES.length} screens`)
+console.log(`✓ layout holds across ${VIEWS.length} views × ${FONT_SCALES.length} font scales × ${ROUTES.length} screens`)

@@ -84,7 +84,9 @@ jobs:
     concurrency:
       group: ios-testflight
       cancel-in-progress: false
-    runs-on: macos-latest
+    # iPhone Duo gives the app its whole screen only when it's built with the
+    # iOS 27.1 SDK. Set the repo variable IOS_RUNNER=xcode-27 to build with it.
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

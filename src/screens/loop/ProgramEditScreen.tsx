@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Check, Clock, Undo2, X } from 'lucide-react'
 import { useCachedLoader } from '../../lib/cache'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { SPLIT_QUERY } from '../../lib/foldable'
 import { invalidateLoopViews } from '../../lib/loopCache'
 import { unitContext } from '../../lib/units'
 import {
@@ -95,8 +97,11 @@ export function ProgramEditScreen({ athleteId }: { athleteId: string }) {
   // question that actually matters gets asked: does this start now, or Monday?
   const [confirming, setConfirming] = useState(false)
   const [followups, setFollowups] = useState<string[] | null>(null)
-  const [boardOpen, setBoardOpen] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth >= 1000)
+  // Side by side the board is always showing; `boardOpen` is only the phone's
+  // full-screen layer, so folding a Duo mid-edit lands on the conversation.
+  const split = useMediaQuery(SPLIT_QUERY)
+  const [boardOpen, setBoardOpen] = useState(false)
+  useEffect(() => { if (split) setBoardOpen(false) }, [split])
 
   const threadEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -236,7 +241,7 @@ export function ProgramEditScreen({ athleteId }: { athleteId: string }) {
             type="button"
             className="coach-read-toggle"
             onClick={() => setBoardOpen((o) => !o)}
-            aria-expanded={boardOpen}
+            aria-expanded={split || boardOpen}
           >
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'left' }}>
               <span className="eyebrow">Change the program</span>

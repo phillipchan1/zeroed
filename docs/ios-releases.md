@@ -268,7 +268,9 @@ python3 scripts/gen-icons.py
 | Workflow fails at signing | Re-export the Apple Distribution `.p12` (must include the private key) and an App Store profile for `app.zeroed.app`. Confirm `IOS_DIST_CERT_PASSWORD` matches |
 | `No profiles for app.zeroed.app` | Create an App Store provisioning profile for the App ID and set `IOS_APPSTORE_PROFILE_BASE64` |
 | `Choose a certificate to revoke` / `iOS App Development provisioning profiles` | The archive is still requesting a Development cert. Confirm the workflow does not pass allowProvisioningUpdates and that `ios-apply-app-signing.mjs` wrote Manual / Apple Distribution onto the App target. Do not revoke Distribution certs — Nuvo shares this team |
-| Upload rejected (SDK too old) | Bump `runs-on:` to a newer `macos-*` in `ios-release.yml` |
+| Upload rejected (SDK too old) | Set the repo variable `IOS_RUNNER` (e.g. `xcode-27`) |
+| App runs in a small box on iPhone Duo | Built with an SDK older than iOS 27.1. Set `IOS_RUNNER=xcode-27` |
+| Crash at launch: "UIScene life cycle is required" | The scene manifest in `Info.plist` or `SceneDelegate` (in `AppDelegate.swift`) went missing |
 | ITMS-90685 CFBundleIdentifier collision | Do not pass `PRODUCT_BUNDLE_IDENTIFIER` to `xcodebuild`. Pod frameworks (`Capacitor`, `CapacitorCordova`, `Pods_App`) inherit it. The Podfile pins them to `org.cocoapods.*`; CI unzips the IPA and fails on a duplicate. |
 | ITMS-90474 iPad orientations | `UIRequiresFullScreen=true` in `Info.plist` (portrait-only). |
 | 90068 deployment target | `IPHONEOS_DEPLOYMENT_TARGET` / `platform :ios` are **15.0** |
