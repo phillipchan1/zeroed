@@ -1,0 +1,76 @@
+name: ios-smoke
+
+# Does the native app compile and LAUNCH? checks.yml runs on Linux and can't say,
+# and a TestFlight upload succeeds even for an app that dies on open (which is what
+# the iOS 27 SDK does to one without a scene delegate). Unsigned, no secrets.
+on:
+  push:
+    branches-ignore: [master]
+    paths:
+      - 'ios/**'
+      - 'plugins/**'
+      - 'capacitor.config.ts'
+      - '.github/workflows/ios-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  launch:
+    name: Launch on iPhone Duo simulator
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build && npx cap sync ios
+      - name: Build for the simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild build -quiet \
+            -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+      - name: Launch and stay alive
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes
+          TYPE=$(xcrun simctl list devicetypes | grep -i 'iPhone Duo' | head -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/' || true)
+          if [ -z "$TYPE" ]; then
+            xcrun simctl list devicetypes
+            echo "::error::No iPhone Duo simulator on this runner."
+            exit 1
+          fi
+          UDID=$(xcrun simctl create zeroed-duo "$TYPE")
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          PID=$(xcrun simctl launch "$UDID" app.zeroed.app | awk '{print $NF}')
+          echo "launched pid $PID"
+          sleep 25
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun simctl io "$UDID" enumerate || true
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/duo.png"
+          # A simulator app is an ordinary process on the host.
+          if ! kill -0 "$PID" 2>/dev/null; then
+            echo "::error::The app launched and then died."
+            xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "App"' | tail -80 || true
+            exit 1
+          fi
+          echo "still running after 25s"
+      - name: Upload the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-screenshot
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

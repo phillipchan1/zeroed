@@ -85,13 +85,25 @@ jobs:
       group: ios-testflight
       cancel-in-progress: false
     # iPhone Duo gives the app its whole screen only when it's built with the
-    # iOS 27.1 SDK. Set the repo variable IOS_RUNNER=xcode-27 to build with it.
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
+    # iOS 27.1 SDK, and macos-latest still ships Xcode 26. The repo VARIABLE
+    # IOS_RUNNER overrides this (a secret can't: runs-on has no access to them).
+    runs-on: ${{ vars.IOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+
+      - name: Require the iOS 27.1 SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK $SDK"
+          if [ "$(printf '%s\n' 27.1 "$SDK" | sort -V | head -1)" != "27.1" ]; then
+            echo "::error::iphoneos SDK $SDK is older than 27.1, so the app would run boxed on iPhone Duo."
+            exit 1
+          fi
 
       - name: Set up Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5

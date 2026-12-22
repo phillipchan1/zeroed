@@ -9,7 +9,7 @@
 - **Open, portrait (669x951).** One wider column. The interval timer keeps the dial above the crease and the controls below, so it works half-folded on a bench.
 - **Workout rail** (Duo and desktop): stays put while the sets scroll, and gains -30/+30 and a tap-to-jump session list.
 - Folding mid-set keeps what you typed.
-- **iOS:** adopts the scene lifecycle. Full screen on Duo needs the iOS 27.1 SDK: set the repo variable `IOS_RUNNER=xcode-27` (see `docs/ios-releases.md`).
+- **iOS:** adopts the scene lifecycle. Full screen on Duo needs the iOS 27.1 SDK: releases now build on the `xcode-27` runner, and `ios-smoke.yml` launches the app in the Duo simulator when `ios/` changes.
 
 ### Passive progress: every set is evidence, tests are confirmations (tracks_v1)
 

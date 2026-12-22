@@ -95,7 +95,7 @@ On every push to `master` (and **Run workflow**):
    `~/.appstoreconnect/private_keys/AuthKey_*.p8` — fixed path/glob, not
    env set by an earlier step.
 
-~15–20 min on `macos-latest`. Concurrency group `ios-testflight` with
+~15–20 min on `xcode-27`. Concurrency group `ios-testflight` with
 `cancel-in-progress: false`, so a newer push queues instead of killing an
 upload mid-flight.
 
@@ -268,8 +268,8 @@ python3 scripts/gen-icons.py
 | Workflow fails at signing | Re-export the Apple Distribution `.p12` (must include the private key) and an App Store profile for `app.zeroed.app`. Confirm `IOS_DIST_CERT_PASSWORD` matches |
 | `No profiles for app.zeroed.app` | Create an App Store provisioning profile for the App ID and set `IOS_APPSTORE_PROFILE_BASE64` |
 | `Choose a certificate to revoke` / `iOS App Development provisioning profiles` | The archive is still requesting a Development cert. Confirm the workflow does not pass allowProvisioningUpdates and that `ios-apply-app-signing.mjs` wrote Manual / Apple Distribution onto the App target. Do not revoke Distribution certs — Nuvo shares this team |
-| Upload rejected (SDK too old) | Set the repo variable `IOS_RUNNER` (e.g. `xcode-27`) |
-| App runs in a small box on iPhone Duo | Built with an SDK older than iOS 27.1. Set `IOS_RUNNER=xcode-27` |
+| Upload rejected (SDK too old) | Set the repo variable `IOS_RUNNER` to a newer runner label |
+| App runs in a small box on iPhone Duo | Built with an SDK older than iOS 27.1. The release job checks this; look at `IOS_RUNNER` |
 | Crash at launch: "UIScene life cycle is required" | The scene manifest in `Info.plist` or `SceneDelegate` (in `AppDelegate.swift`) went missing |
 | ITMS-90685 CFBundleIdentifier collision | Do not pass `PRODUCT_BUNDLE_IDENTIFIER` to `xcodebuild`. Pod frameworks (`Capacitor`, `CapacitorCordova`, `Pods_App`) inherit it. The Podfile pins them to `org.cocoapods.*`; CI unzips the IPA and fails on a duplicate. |
 | ITMS-90474 iPad orientations | `UIRequiresFullScreen=true` in `Info.plist` (portrait-only). |
@@ -277,7 +277,7 @@ python3 scripts/gen-icons.py
 | Build not in TestFlight | App Store Connect → Activity; check email for compliance questions |
 | Encryption export questionnaire | `ITSAppUsesNonExemptEncryption=false` is set in `ios/App/App/Info.plist` |
 | Icon rejected (90717 alpha channel) | Re-run `python3 scripts/gen-icons.py` — it writes RGB, no alpha |
-| `cap sync` on Linux skips pods | Expected. CI is `macos-latest` and runs CocoaPods |
+| `cap sync` on Linux skips pods | Expected. CI is `xcode-27` and runs CocoaPods |
 | Sign-in works on the PWA but the iOS app cannot load/save | The iOS build baked a relative `VITE_API_BASE_URL=/api`. Rebuild with `https://<worker>/api`. |
 
 ---
