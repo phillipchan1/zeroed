@@ -6020,8 +6020,9 @@ html[data-rail] .nav {
   height: auto;
   flex-direction: column;
   justify-content: center;
-  /* Clear of the clock and camera at the head of the strip. */
-  padding: 120px 0 env(safe-area-inset-bottom, 0px);
+  /* Clear of the clock and camera at the head of the strip: they end 152pt down
+     on the Duo simulator. */
+  padding: 156px 0 env(safe-area-inset-bottom, 0px);
   background: var(--ground);
   border-top: 0;
 }
