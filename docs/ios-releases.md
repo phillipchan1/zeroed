@@ -272,7 +272,8 @@ python3 scripts/gen-icons.py
 | App runs in a small box on iPhone Duo | Built with an SDK older than iOS 27.1. The release job checks this; look at `IOS_RUNNER` |
 | Crash at launch: "UIScene life cycle is required" | The scene manifest in `Info.plist` or `SceneDelegate` (in `AppDelegate.swift`) went missing |
 | ITMS-90685 CFBundleIdentifier collision | Do not pass `PRODUCT_BUNDLE_IDENTIFIER` to `xcodebuild`. Pod frameworks (`Capacitor`, `CapacitorCordova`, `Pods_App`) inherit it. The Podfile pins them to `org.cocoapods.*`; CI unzips the IPA and fails on a duplicate. |
-| ITMS-90474 iPad orientations | `UIRequiresFullScreen=true` in `Info.plist` (portrait-only). |
+| ITMS-90474 iPad orientations | `Info.plist` must list all four for iPad. Don't bring back `UIRequiresFullScreen` |
+| Unfolded Duo shows the one-column phone layout, or doesn't fill the screen | The app is portrait-only again. `Info.plist` must allow landscape; `AppDelegate` keeps ordinary iPhones portrait |
 | 90068 deployment target | `IPHONEOS_DEPLOYMENT_TARGET` / `platform :ios` are **15.0** |
 | Build not in TestFlight | App Store Connect → Activity; check email for compliance questions |
 | Encryption export questionnaire | `ITSAppUsesNonExemptEncryption=false` is set in `ios/App/App/Info.plist` |

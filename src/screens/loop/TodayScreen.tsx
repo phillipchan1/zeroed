@@ -27,7 +27,9 @@ import {
   pendingRef, parsePendingRef, pendingSessionById,
 } from '../../lib/workoutOutbox'
 import { setIntendedDay, orderByPlannedDay, DAY_LABELS as PLAN_DAYS } from '../../lib/weekPlan'
-import { Button, SectionHeader, Skeleton, Ring, Chip, Sheet, Banner, LockOn, Row } from '../../components/ui'
+import { Button, SectionHeader, Skeleton, Ring, Chip, Sheet, DetailPage, Banner, LockOn, Row } from '../../components/ui'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { SPLIT_QUERY } from '../../lib/foldable'
 import { PullToRefresh } from '../../components/PullToRefresh'
 import { OutsidePlanSheet } from '../../components/OutsidePlanSheet'
 import { SportSessionSheet } from '../../components/SportSessionSheet'
@@ -394,9 +396,11 @@ function markNote(view: SessionOverrideView, i: number): string | null {
 
 function SessionSheet({
   routine, state, targets, actuals, u, plannedDow, onPlanDay, onClose, onStart, onStartIntervals, onEdit, onLogAgain, tracks = [],
-  override = null, onLogSession,
+  override = null, onLogSession, docked = false,
 }: {
   routine: RoutineRow
+  /** Two pages: this is the right-hand one, not a sheet over the list. */
+  docked?: boolean
   state: SessionState
   tracks?: TrackRef[]
   /** tracks_v1: the dated override for this session; its exercises and targets replace the plan's here. */
@@ -453,8 +457,8 @@ function SessionSheet({
   // Flag off, no logAction: the actions exactly as before.
   const actions = logAction ? <>{planActions}{logAction}</> : planActions
 
-  return (
-    <Sheet title={routine.name} onClose={onClose} actions={actions}>
+  const content = (
+    <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         <Chip tone={chip.tone}>{chip.label}</Chip>
         {override && !showPerformed && <WeekOnlyBadge note={weekdayOf(override.date)} />}
@@ -584,8 +588,12 @@ function SessionSheet({
           )
         })}
       </div>
-    </Sheet>
+    </>
   )
+
+  return docked
+    ? <DetailPage title={routine.name} actions={actions}>{content}</DetailPage>
+    : <Sheet title={routine.name} onClose={onClose} actions={actions}>{content}</Sheet>
 }
 
 /**
@@ -595,9 +603,12 @@ function SessionSheet({
  */
 function SessionCard({
   routine, recommended, state, lastDone, plannedDow, goals, onOpen, onStart, onStartIntervals, onOpenGoal,
-  overrides = [],
+  overrides = [], docked = false, selected = false,
 }: {
   routine: RoutineRow
+  /** Two pages: the card picks what the right page shows, and Start lives there. */
+  docked?: boolean
+  selected?: boolean
   /** tracks_v1: this session's week-only overrides this week. */
   overrides?: WeekOverride[]
   recommended: boolean
@@ -613,7 +624,7 @@ function SessionCard({
 }) {
   const exCount = routine.exercises.length
   const chip = STATE_CHIP[state.kind]
-  const showCta = recommended && state.kind !== 'done'
+  const showCta = recommended && state.kind !== 'done' && !docked
 
   const exNoun = `${exCount} exercise${exCount === 1 ? '' : 's'}`
   // One line of metadata, in priority order — never more.
@@ -628,7 +639,8 @@ function SessionCard({
 
   return (
     <div
-      className="card card--tap fade-rise"
+      className={`card card--tap fade-rise${selected ? ' card--picked' : ''}`}
+      aria-current={selected || undefined}
       style={{
         marginBottom: 10,
         borderColor: state.kind === 'in_progress' ? 'var(--signal)' : undefined,
@@ -1249,8 +1261,14 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
     }
   }
 
+  // Unfolded, the right page always shows a session: the one you picked, else the
+  // next one up. Only a pick survives folding (it becomes the sheet); the default
+  // must not pop a sheet open on someone who asked for nothing.
+  const split = useMediaQuery(SPLIT_QUERY)
+  const docked = split && (wOffset === 0 || viewingUpcoming) && liveList.length > 0
   const openSession =
     liveList.find((r) => r.id === openSessionId)
+    ?? (docked ? liveList.find((r) => r.id === primaryRoutineId) ?? liveList[0] : null)
     ?? routines.find((r) => r.id === openSessionId)
     ?? upcomingRoutines.find((r) => r.id === openSessionId)
     ?? null
@@ -1360,6 +1378,151 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
     // the upload is stuck.
     return null
   })()
+
+  // The sessions and what follows them: page two on a phone's scroll, but under
+  // the week on the left page when the right one is showing a session.
+  const weekLists = (
+          <>
+            {/* Sessions */}
+            {loading && liveList.length === 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <Skeleton height={18} width={170} /><Skeleton height={12} width={110} />
+                  </div>
+                ))}
+              </div>
+            ) : liveList.length === 0 ? (
+              <div className="card">
+                <p className="text-base text-dim">
+                  No sessions yet. Finish onboarding and your program builds here.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="section__head">
+                  <SectionHeader>Sessions</SectionHeader>
+                  <button
+                    type="button"
+                    className="page-head__action"
+                    onClick={() => navigate('/app/history')}
+                  >
+                    History ›
+                  </button>
+                </div>
+                <div className="stagger">
+                  {liveList.map((r) => (
+                    <SessionCard
+                      key={r.id}
+                      routine={r}
+                      recommended={r.id === primaryRoutineId}
+                      state={statusFor(r.id)}
+                      lastDone={lastDoneByRoutine[r.id] ?? null}
+                      plannedDow={plannedDowFor(r)}
+                      goals={goalsFor(r)}
+                      overrides={overridesBy[r.id]}
+                      onOpenGoal={(id) => navigate(`/app/goals/${id}`)}
+                      docked={docked}
+                      selected={docked && r.id === openSession?.id}
+                      onOpen={() => setOpenSessionId(r.id)}
+                      onStart={() => navigate(startHref(r.id), { viewTransition: true })}
+                      onStartIntervals={() => navigate(intervalsHref(r.id), { viewTransition: true })}
+                    />
+                  ))}
+                </div>
+                {outsidePlanEntryVisible({ arcLoad: arcLoadOn(), weekOffset: wOffset, liveCount: liveList.length }) && (
+                  <div className="offplan">
+                    {loggedNote && (
+                      <LockOn className="offplan__done">
+                        <span className="text-sm">Logged outside the plan</span>
+                        <span className="num text-xs text-dim">{loggedNote}</span>
+                      </LockOn>
+                    )}
+                    <Row
+                      leading={<MessageSquarePlus size={20} strokeWidth={1.75} aria-hidden />}
+                      title="Plan a one-off session"
+                      sub="Say what you've got: time, kit, who with"
+                      onClick={() => setOffPlan('plan')}
+                    />
+                    <Row
+                      leading={<Plus size={20} strokeWidth={1.75} aria-hidden />}
+                      title="Log outside the plan"
+                      sub="A class, a run, a match you already did"
+                      onClick={() => setOffPlan('log')}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* The read — a glance that taps through to Coach. A meter, not a
+                mono string of telemetry nobody could parse. */}
+            {!loading && p1 && confidencePct !== null && (
+              <button
+                type="button"
+                onClick={() => navigate('/app/coach')}
+                className="card card--tap fade-rise"
+                style={{ width: '100%', textAlign: 'left', marginTop: 24, marginBottom: 12, color: 'var(--text)' }}
+              >
+                {/* The brand's reticle, doing its actual job: its tightness IS this
+                    read's confidence (real state, never a timer), so the one place
+                    the phone shows "the read" is also where Zeroed looks like
+                    Zeroed. It collapses in once on arrival, then holds. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <div style={{ flexShrink: 0 }}>
+                    <ConvergenceReticle confidence={p1.confidence} size={64} showLabel={false} />
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+                      <span className="section-header">The read</span>
+                      <span className="num text-sm text-signal">{confidencePct}%</span>
+                    </div>
+                    <p className="text-base prose-clamp" style={{ marginTop: 6, lineHeight: 1.45 }}>{p1.claim}</p>
+                  </div>
+                </div>
+              </button>
+            )}
+
+            {/* Ending the week early is the only close-out that needs asking
+                for: sessions are still on the list, so it's a choice, not a
+                chore. A finished week gets the card above instead. */}
+            {!loading && wOffset === 0 && routines.length > 0 && weekEndState === 'open' && (
+              <Banner
+                tone="quiet"
+                icon={<Flag size={20} strokeWidth={1.75} style={{ color: 'var(--text-dim)' }} />}
+                title="Ending the week early?"
+                sub="Set next week from what you've logged. Otherwise it happens Monday."
+                onClick={() => setShowCloseSheet(true)}
+              />
+            )}
+          </>
+  )
+  const sessionDetail = openSession && (
+        <SessionSheet
+          key={openSession.id}
+          docked={docked}
+          routine={openSession}
+          state={statusFor(openSession.id)}
+          targets={openOverride ? openOverrideRx?.targets ?? null : openTargets}
+          override={openOverride}
+          actuals={openActuals}
+          tracks={tracks}
+          u={u}
+          plannedDow={plannedDowFor(openSession)}
+          onPlanDay={(dow) => handlePlanDay(openSession.id, dow)}
+          onClose={() => setOpenSessionId(null)}
+          onStart={() => navigate(startHref(openSession.id), { viewTransition: true })}
+          onStartIntervals={() => navigate(intervalsHref(openSession.id), { viewTransition: true })}
+          onLogAgain={() => navigate(startHref(openSession.id))}
+          onEdit={() => {
+            const s = statusFor(openSession.id)
+            if (s.kind === 'done') navigate(`/app/workout/${openSession.id}?w=${s.lastWorkout.id}`)
+          }}
+          onLogSession={logThisSessionVisible({ flagOn: logSessionOn(), weekOffset: wOffset, routine: openSession })
+            ? () => { setOpenSessionId(null); setSportSheet({ planned: { id: openSession.id, name: openSession.name } }) }
+            : undefined}
+        />
+  )
 
   return (
     <div className="screen with-nav">
@@ -1554,125 +1717,13 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
                 onPreview={() => setWeekOffset(1)}
               />
             )}
+            {docked && weekLists}
           </>
         ) : null}
         </div>
 
         <div className="spread__b">
-        {wOffset === 0 || viewingUpcoming ? (
-          <>
-            {/* Sessions */}
-            {loading && liveList.length === 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <Skeleton height={18} width={170} /><Skeleton height={12} width={110} />
-                  </div>
-                ))}
-              </div>
-            ) : liveList.length === 0 ? (
-              <div className="card">
-                <p className="text-base text-dim">
-                  No sessions yet. Finish onboarding and your program builds here.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="section__head">
-                  <SectionHeader>Sessions</SectionHeader>
-                  <button
-                    type="button"
-                    className="page-head__action"
-                    onClick={() => navigate('/app/history')}
-                  >
-                    History ›
-                  </button>
-                </div>
-                <div className="stagger">
-                  {liveList.map((r) => (
-                    <SessionCard
-                      key={r.id}
-                      routine={r}
-                      recommended={r.id === primaryRoutineId}
-                      state={statusFor(r.id)}
-                      lastDone={lastDoneByRoutine[r.id] ?? null}
-                      plannedDow={plannedDowFor(r)}
-                      goals={goalsFor(r)}
-                      overrides={overridesBy[r.id]}
-                      onOpenGoal={(id) => navigate(`/app/goals/${id}`)}
-                      onOpen={() => setOpenSessionId(r.id)}
-                      onStart={() => navigate(startHref(r.id), { viewTransition: true })}
-                      onStartIntervals={() => navigate(intervalsHref(r.id), { viewTransition: true })}
-                    />
-                  ))}
-                </div>
-                {outsidePlanEntryVisible({ arcLoad: arcLoadOn(), weekOffset: wOffset, liveCount: liveList.length }) && (
-                  <div className="offplan">
-                    {loggedNote && (
-                      <LockOn className="offplan__done">
-                        <span className="text-sm">Logged outside the plan</span>
-                        <span className="num text-xs text-dim">{loggedNote}</span>
-                      </LockOn>
-                    )}
-                    <Row
-                      leading={<MessageSquarePlus size={20} strokeWidth={1.75} aria-hidden />}
-                      title="Plan a one-off session"
-                      sub="Say what you've got: time, kit, who with"
-                      onClick={() => setOffPlan('plan')}
-                    />
-                    <Row
-                      leading={<Plus size={20} strokeWidth={1.75} aria-hidden />}
-                      title="Log outside the plan"
-                      sub="A class, a run, a match you already did"
-                      onClick={() => setOffPlan('log')}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* The read — a glance that taps through to Coach. A meter, not a
-                mono string of telemetry nobody could parse. */}
-            {!loading && p1 && confidencePct !== null && (
-              <button
-                type="button"
-                onClick={() => navigate('/app/coach')}
-                className="card card--tap fade-rise"
-                style={{ width: '100%', textAlign: 'left', marginTop: 24, marginBottom: 12, color: 'var(--text)' }}
-              >
-                {/* The brand's reticle, doing its actual job: its tightness IS this
-                    read's confidence (real state, never a timer), so the one place
-                    the phone shows "the read" is also where Zeroed looks like
-                    Zeroed. It collapses in once on arrival, then holds. */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <div style={{ flexShrink: 0 }}>
-                    <ConvergenceReticle confidence={p1.confidence} size={64} showLabel={false} />
-                  </div>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-                      <span className="section-header">The read</span>
-                      <span className="num text-sm text-signal">{confidencePct}%</span>
-                    </div>
-                    <p className="text-base prose-clamp" style={{ marginTop: 6, lineHeight: 1.45 }}>{p1.claim}</p>
-                  </div>
-                </div>
-              </button>
-            )}
-
-            {/* Ending the week early is the only close-out that needs asking
-                for: sessions are still on the list, so it's a choice, not a
-                chore. A finished week gets the card above instead. */}
-            {!loading && wOffset === 0 && routines.length > 0 && weekEndState === 'open' && (
-              <Banner
-                tone="quiet"
-                icon={<Flag size={20} strokeWidth={1.75} style={{ color: 'var(--text-dim)' }} />}
-                title="Ending the week early?"
-                sub="Set next week from what you've logged. Otherwise it happens Monday."
-                onClick={() => setShowCloseSheet(true)}
-              />
-            )}
-          </>
-        ) : atBoundary && boundary ? (
+        {docked ? sessionDetail : wOffset === 0 || viewingUpcoming ? weekLists : atBoundary && boundary ? (
           <PagerBoundary boundary={boundary} />
         ) : pagerWeek ? (
           <PagerWeekBody
@@ -1685,30 +1736,7 @@ export function TodayScreen({ athleteId, routines, onboardingStep }: TodayScreen
        </div>
       </div>
 
-      {openSession && (
-        <SessionSheet
-          routine={openSession}
-          state={statusFor(openSession.id)}
-          targets={openOverride ? openOverrideRx?.targets ?? null : openTargets}
-          override={openOverride}
-          actuals={openActuals}
-          tracks={tracks}
-          u={u}
-          plannedDow={plannedDowFor(openSession)}
-          onPlanDay={(dow) => handlePlanDay(openSession.id, dow)}
-          onClose={() => setOpenSessionId(null)}
-          onStart={() => navigate(startHref(openSession.id), { viewTransition: true })}
-          onStartIntervals={() => navigate(intervalsHref(openSession.id), { viewTransition: true })}
-          onLogAgain={() => navigate(startHref(openSession.id))}
-          onEdit={() => {
-            const s = statusFor(openSession.id)
-            if (s.kind === 'done') navigate(`/app/workout/${openSession.id}?w=${s.lastWorkout.id}`)
-          }}
-          onLogSession={logThisSessionVisible({ flagOn: logSessionOn(), weekOffset: wOffset, routine: openSession })
-            ? () => { setOpenSessionId(null); setSportSheet({ planned: { id: openSession.id, name: openSession.name } }) }
-            : undefined}
-        />
-      )}
+      {!docked && sessionDetail}
 
       {sportSheet && (
         <SportSessionSheet

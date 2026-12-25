@@ -84,7 +84,7 @@ ok(isEmptyWeek({ ...blank, pain: null, checkins: null, session_load: null, healt
 const here = dirname(fileURLToPath(import.meta.url))
 const programSrc = readFileSync(join(here, '../screens/loop/ProgramScreen.tsx'), 'utf8')
 const cardSrc = readFileSync(join(here, '../screens/loop/WeeklyReviewCard.tsx'), 'utf8')
-ok(/\{tracksOn\(\) && \(\s*<Disclosure label="Weekly review">\s*<WeeklyReviewCard /.test(programSrc), 'flag off: the review renders only under tracksOn()')
+ok(/^\s*tracksOn\(\) && \(\s*<Disclosure key="Weekly review" label="Weekly review">\s*<WeeklyReviewCard /m.test(programSrc), 'flag off: the review renders only under tracksOn()')
 ok((programSrc.match(/<WeeklyReviewCard /g) ?? []).length === 1, 'flag off: no other mount of the card')
 ok(/fetchWeeklyReview\(chosen\.week\)/.test(cardSrc) && /status === 'off'/.test(cardSrc) && /<Skeleton/.test(cardSrc), 'card: fetches the picked week, with loading, off and error states')
 

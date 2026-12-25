@@ -6067,6 +6067,32 @@ html[data-rail] body.is-typing .nav { display: flex; }
     align-items: start;
   }
   .spread__a, .spread__b { min-width: 0; }
+
+  /* Pick on the left page, read and act on the right. The right page holds still
+     while the left scrolls, and its action is always under the thumb. */
+  .detail {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    animation: page-turn var(--dur-mid) var(--ease-out);
+  }
+  @media (min-width: 1000px) { .detail { top: 40px; height: calc(100dvh - 64px); } }
+  .detail__title { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 14px; }
+  .detail__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; }
+  .detail__actions { flex-shrink: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+  .card--picked { box-shadow: inset 3px 0 0 var(--signal); }
+
+  .pick-list { margin-bottom: 28px; }
+  .pick-list__row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; min-height: 52px; padding: 10px 14px;
+    border: 0; border-radius: 12px; background: none; color: var(--text);
+    font-family: var(--font-sans); font-size: var(--fs-base); font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .pick-list__row--on { background: var(--surface); box-shadow: inset 3px 0 0 var(--signal); }
+  .ex-lines { list-style: none; margin-top: 10px; font-size: var(--fs-sm); line-height: 1.7; }
 }
 
 /* The book: the crease is a 40pt band down the exact middle of the display.

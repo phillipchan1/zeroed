@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { cloneElement, Fragment, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { History, Lock, Sparkles } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
@@ -15,8 +15,11 @@ import { pendingSessionsRaw } from '../../lib/workoutOutbox'
 import { unitContext } from '../../lib/units'
 import { toneFor } from '../../lib/directive'
 import {
-  PageHeader, SectionHeader, Skeleton, Disclosure, Chip, Row, Button,
+  PageHeader, SectionHeader, Skeleton, Disclosure, DetailPage, Chip, Row, Button,
+  type DisclosureProps,
 } from '../../components/ui'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { SPLIT_QUERY } from '../../lib/foldable'
 import type { ProgramRow, PhaseRow, RoutineRow, AthleteProfileRow, InsightRow, PhaseName, WeeklyDirective } from '../../types/database'
 import { tracksOn } from '../../lib/tracksFlag'
 import { useProgramTracks } from '../../lib/tracksData'
@@ -202,6 +205,8 @@ function BlockVolumeChart({ data, u }: { data: BlockVolume; u: ReturnType<typeof
 
 export function ProgramScreen({ athleteId }: { athleteId: string }) {
   const navigate = useNavigate()
+  const split = useMediaQuery(SPLIT_QUERY)
+  const [picked, setPicked] = useState<string | null>(null)
   const { data, loading: coldLoading, refetch: refetchProgram } = useCachedLoader(
     `program:${athleteId}`,
     () => fetchProgramView(athleteId),
@@ -293,6 +298,183 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
     invalidateLoopViews()
     pullRefresh()
   }
+
+  const ctas = (
+          <>
+            {/* The steering wheel. This used to be a textarea at the bottom of
+                the Sessions accordion — three taps deep, one shot, no way to
+                answer back. It is the second thing on the screen now. */}
+            <button type="button" className="program-edit-cta" onClick={() => navigate('/app/program/edit')}>
+              <span className="program-edit-cta__icon"><Sparkles size={18} strokeWidth={1.75} /></span>
+              <span style={{ minWidth: 0 }}>
+                <span className="program-edit-cta__title">Change the program</span>
+                <span className="program-edit-cta__sub">
+                  Add explosiveness, conditioning, size, or just more work — in conversation,
+                  with the whole week in front of you.
+                </span>
+              </span>
+              <span className="program-edit-cta__chev">›</span>
+            </button>
+
+            {/* The other half of steering: what you've already changed, and what
+                your lifts did about it. A program you can change but not look
+                back on is one you have to hold in your head. */}
+            <button type="button" className="program-edit-cta program-edit-cta--quiet" onClick={() => navigate('/app/program/journey')}>
+              <span className="program-edit-cta__icon"><History size={18} strokeWidth={1.75} /></span>
+              <span style={{ minWidth: 0 }}>
+                <span className="program-edit-cta__title">Your training so far</span>
+                <span className="program-edit-cta__sub">
+                  Every block you've run, every change you've made, and where each lift has actually gone.
+                </span>
+              </span>
+              <span className="program-edit-cta__chev">›</span>
+            </button>
+          </>
+  )
+
+  // Rows that open in place on a phone. With two pages the same rows are a list on
+  // the left and the one you pick is the right page.
+  const sections = ([
+    tracksOn() && (
+              <Disclosure key="Weekly review" label="Weekly review">
+                <WeeklyReviewCard athleteId={athleteId} thisWeekStart={week.weekStart} />
+              </Disclosure>
+    ),
+
+    tracksOn() && changes && (
+              <Disclosure key="Changes" label="Changes" meta={<span className="num">{changes.length}</span>}>
+                <ChangesFeed changes={changes} onUndone={afterUndo} />
+              </Disclosure>
+    ),
+
+    nextWeek && (
+              <Disclosure
+                key="Next week"
+                label="Next week"
+                meta={
+                  nextWeek.directive
+                    ? <Chip tone={DIRECTIVE_TONE[nextWeek.directive] ?? 'todo'}>{nextWeek.directive}</Chip>
+                    : <span>Not set</span>
+                }
+              >
+                <NextWeekBody nextWeek={nextWeek} />
+              </Disclosure>
+    ),
+
+    <Disclosure key="Sessions" label="Sessions" meta={<span className="num">{routines.length}</span>}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {routines.length > 0 ? routines.map((r) => (
+                  <div key={r.id} className="card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+                      <h3 style={{ fontSize: 'var(--fs-base)', fontWeight: 700 }}>{r.name}</h3>
+                      <span className="num text-xs text-dim" style={{ whiteSpace: 'nowrap' }}>
+                        {r.exercises.length} ex
+                      </span>
+                    </div>
+                    {split && r.exercises.length > 0 && (
+                      <ul className="ex-lines">
+                        {r.exercises.map((ex, i) => <li key={i}>{ex.name}</li>)}
+                      </ul>
+                    )}
+                    {r.intent && <p className="text-sm text-dim" style={{ marginTop: 6, lineHeight: 1.5 }}>{r.intent}</p>}
+                    {(overridesBy[r.id]?.length ?? 0) > 0 && (
+                      <p style={{ marginTop: 8 }}>
+                        <span className="week-only">
+                          {WEEK_ONLY_LABEL}
+                          <span className="week-only__note">
+                            {' · '}{overridesBy[r.id].map((o) => o.moved_out_to ? `moved to ${weekdayOf(o.moved_out_to)}` : weekdayOf(o.date)).join(', ')}
+                          </span>
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                )) : (
+                  <p className="text-sm text-dim">No sessions in this phase yet.</p>
+                )}
+              </div>
+            </Disclosure>,
+
+    (advancement.length > 0 || clearance) && (
+              <Disclosure
+                key="graduate"
+                label={nextPhase ? `What graduates you to ${nextPhase}` : 'What graduates you'}
+                meta={<span className="num">{advancement.length + (clearance ? 1 : 0)}</span>}
+              >
+                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {advancement.map((c, i) => (
+                    <li key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <span
+                        title="Awaiting evidence"
+                        style={{ marginTop: 7, flexShrink: 0, width: 9, height: 9, borderRadius: '50%', border: '1.5px solid var(--pending)' }}
+                      />
+                      <span className="text-base" style={{ lineHeight: 1.5 }}>{c}</span>
+                    </li>
+                  ))}
+                  {/* The load cap's own exit condition. It belongs here because
+                      it is the gate the athlete feels every session, and it is
+                      the only one with a number they can move this week. */}
+                  {clearance && (
+                    <li style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <span
+                        title="Clearance test"
+                        style={{ marginTop: 7, flexShrink: 0, width: 9, height: 9, borderRadius: '50%', border: '1.5px solid var(--signal)' }}
+                      />
+                      <span style={{ flex: 1 }}>
+                        <span className="text-base" style={{ lineHeight: 1.5, display: 'block' }}>
+                          Lifts the load cap: {clearance.requirement}
+                        </span>
+                        <span className="num text-sm text-dim" style={{ display: 'block', marginTop: 4 }}>
+                          {clearance.sessionsPassed}/{clearance.sessionsNeeded} banked
+                        </span>
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              </Disclosure>
+    ),
+
+    nonNegotiables.length > 0 && (
+              <Disclosure key="Non-negotiables" label="Non-negotiables" meta={<span className="num">{nonNegotiables.length}</span>}>
+                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {nonNegotiables.map((rule, i) => (
+                    <li key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                      <span className="num text-signal" style={{ fontSize: 'var(--fs-sm)', flexShrink: 0, fontWeight: 700, lineHeight: 1.55 }}>
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-base" style={{ lineHeight: 1.5 }}>{rule}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Disclosure>
+    ),
+
+    aheadPhases.length > 0 && (
+              <Disclosure key="The road ahead" label="The road ahead" meta={<span className="num">{aheadPhases.length}</span>}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {aheadPhases.map((p) => <RoadAheadCard key={p.name} phase={p} />)}
+                </div>
+              </Disclosure>
+    ),
+
+    recentWeeks.length > 0 && (
+              <Disclosure key="Recent weeks" label="Recent weeks" meta={<span className="num">{recentWeeks.length}</span>}>
+                {recentWeeks.map((wk) => (
+                  <Row
+                    key={wk.weekEnding}
+                    title={fmtWeekRange(wk.weekStart, wk.weekEnding)}
+                    value={`${wk.sessions.length} · ${wk.totalSets} sets`}
+                    onClick={() => navigate('/app/history')}
+                  />
+                ))}
+                <Button variant="ghost" full style={{ marginTop: 12 }} onClick={() => navigate('/app/history')}>
+                  View full history →
+                </Button>
+              </Disclosure>
+    ),
+  ] as (ReactElement<DisclosureProps> | false | null | undefined)[]).filter((d) => !!d)
+  const shown = sections.find((d) => d.props.label === picked)
+    ?? sections.find((d) => d.props.label === 'Sessions')
+    ?? sections[0]
 
   return (
     <div className="screen with-nav">
@@ -386,6 +568,26 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
               </div>
             )}
 
+            {split && (
+              <>
+                <nav className="pick-list" aria-label="Program sections">
+                  {sections.map((d) => (
+                    <button
+                      key={d.props.label}
+                      type="button"
+                      className={`pick-list__row${d === shown ? ' pick-list__row--on' : ''}`}
+                      aria-current={d === shown || undefined}
+                      onClick={() => setPicked(d.props.label)}
+                    >
+                      <span>{d.props.label}</span>
+                      <span className="disclosure__meta">{d.props.meta}</span>
+                    </button>
+                  ))}
+                </nav>
+                {ctas}
+              </>
+            )}
+
             {blockVolume && <BlockVolumeChart data={blockVolume} u={unitContext()} />}
           </>
         )}
@@ -393,167 +595,15 @@ export function ProgramScreen({ athleteId }: { athleteId: string }) {
 
         {!loading && program && (
           <div className="spread__b">
-
-            {/* The steering wheel. This used to be a textarea at the bottom of
-                the Sessions accordion — three taps deep, one shot, no way to
-                answer back. It is the second thing on the screen now. */}
-            <button type="button" className="program-edit-cta" onClick={() => navigate('/app/program/edit')}>
-              <span className="program-edit-cta__icon"><Sparkles size={18} strokeWidth={1.75} /></span>
-              <span style={{ minWidth: 0 }}>
-                <span className="program-edit-cta__title">Change the program</span>
-                <span className="program-edit-cta__sub">
-                  Add explosiveness, conditioning, size, or just more work — in conversation,
-                  with the whole week in front of you.
-                </span>
-              </span>
-              <span className="program-edit-cta__chev">›</span>
-            </button>
-
-            {/* The other half of steering: what you've already changed, and what
-                your lifts did about it. A program you can change but not look
-                back on is one you have to hold in your head. */}
-            <button type="button" className="program-edit-cta program-edit-cta--quiet" onClick={() => navigate('/app/program/journey')}>
-              <span className="program-edit-cta__icon"><History size={18} strokeWidth={1.75} /></span>
-              <span style={{ minWidth: 0 }}>
-                <span className="program-edit-cta__title">Your training so far</span>
-                <span className="program-edit-cta__sub">
-                  Every block you've run, every change you've made, and where each lift has actually gone.
-                </span>
-              </span>
-              <span className="program-edit-cta__chev">›</span>
-            </button>
-
-            {/* Everything else folds away. Each row states its own size so you
-                know what's behind it before you open it. */}
-
-            {tracksOn() && (
-              <Disclosure label="Weekly review">
-                <WeeklyReviewCard athleteId={athleteId} thisWeekStart={week.weekStart} />
-              </Disclosure>
-            )}
-
-            {tracksOn() && changes && (
-              <Disclosure label="Changes" meta={<span className="num">{changes.length}</span>}>
-                <ChangesFeed changes={changes} onUndone={afterUndo} />
-              </Disclosure>
-            )}
-
-            {nextWeek && (
-              <Disclosure
-                label="Next week"
-                meta={
-                  nextWeek.directive
-                    ? <Chip tone={DIRECTIVE_TONE[nextWeek.directive] ?? 'todo'}>{nextWeek.directive}</Chip>
-                    : <span>Not set</span>
-                }
-              >
-                <NextWeekBody nextWeek={nextWeek} />
-              </Disclosure>
-            )}
-
-            <Disclosure label="Sessions" meta={<span className="num">{routines.length}</span>}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {routines.length > 0 ? routines.map((r) => (
-                  <div key={r.id} className="card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-                      <h3 style={{ fontSize: 'var(--fs-base)', fontWeight: 700 }}>{r.name}</h3>
-                      <span className="num text-xs text-dim" style={{ whiteSpace: 'nowrap' }}>
-                        {r.exercises.length} ex
-                      </span>
-                    </div>
-                    {r.intent && <p className="text-sm text-dim" style={{ marginTop: 6, lineHeight: 1.5 }}>{r.intent}</p>}
-                    {(overridesBy[r.id]?.length ?? 0) > 0 && (
-                      <p style={{ marginTop: 8 }}>
-                        <span className="week-only">
-                          {WEEK_ONLY_LABEL}
-                          <span className="week-only__note">
-                            {' · '}{overridesBy[r.id].map((o) => o.moved_out_to ? `moved to ${weekdayOf(o.moved_out_to)}` : weekdayOf(o.date)).join(', ')}
-                          </span>
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                )) : (
-                  <p className="text-sm text-dim">No sessions in this phase yet.</p>
-                )}
-              </div>
-            </Disclosure>
-
-            {(advancement.length > 0 || clearance) && (
-              <Disclosure
-                label={nextPhase ? `What graduates you to ${nextPhase}` : 'What graduates you'}
-                meta={<span className="num">{advancement.length + (clearance ? 1 : 0)}</span>}
-              >
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {advancement.map((c, i) => (
-                    <li key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                      <span
-                        title="Awaiting evidence"
-                        style={{ marginTop: 7, flexShrink: 0, width: 9, height: 9, borderRadius: '50%', border: '1.5px solid var(--pending)' }}
-                      />
-                      <span className="text-base" style={{ lineHeight: 1.5 }}>{c}</span>
-                    </li>
-                  ))}
-                  {/* The load cap's own exit condition. It belongs here because
-                      it is the gate the athlete feels every session, and it is
-                      the only one with a number they can move this week. */}
-                  {clearance && (
-                    <li style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                      <span
-                        title="Clearance test"
-                        style={{ marginTop: 7, flexShrink: 0, width: 9, height: 9, borderRadius: '50%', border: '1.5px solid var(--signal)' }}
-                      />
-                      <span style={{ flex: 1 }}>
-                        <span className="text-base" style={{ lineHeight: 1.5, display: 'block' }}>
-                          Lifts the load cap: {clearance.requirement}
-                        </span>
-                        <span className="num text-sm text-dim" style={{ display: 'block', marginTop: 4 }}>
-                          {clearance.sessionsPassed}/{clearance.sessionsNeeded} banked
-                        </span>
-                      </span>
-                    </li>
-                  )}
-                </ul>
-              </Disclosure>
-            )}
-
-            {nonNegotiables.length > 0 && (
-              <Disclosure label="Non-negotiables" meta={<span className="num">{nonNegotiables.length}</span>}>
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {nonNegotiables.map((rule, i) => (
-                    <li key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                      <span className="num text-signal" style={{ fontSize: 'var(--fs-sm)', flexShrink: 0, fontWeight: 700, lineHeight: 1.55 }}>
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <span className="text-base" style={{ lineHeight: 1.5 }}>{rule}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Disclosure>
-            )}
-
-            {aheadPhases.length > 0 && (
-              <Disclosure label="The road ahead" meta={<span className="num">{aheadPhases.length}</span>}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {aheadPhases.map((p) => <RoadAheadCard key={p.name} phase={p} />)}
-                </div>
-              </Disclosure>
-            )}
-
-            {recentWeeks.length > 0 && (
-              <Disclosure label="Recent weeks" meta={<span className="num">{recentWeeks.length}</span>}>
-                {recentWeeks.map((wk) => (
-                  <Row
-                    key={wk.weekEnding}
-                    title={fmtWeekRange(wk.weekStart, wk.weekEnding)}
-                    value={`${wk.sessions.length} · ${wk.totalSets} sets`}
-                    onClick={() => navigate('/app/history')}
-                  />
-                ))}
-                <Button variant="ghost" full style={{ marginTop: 12 }} onClick={() => navigate('/app/history')}>
-                  View full history →
-                </Button>
-              </Disclosure>
+            {split ? shown && (
+              <DetailPage key={shown.props.label} title={shown.props.label}>{shown.props.children}</DetailPage>
+            ) : (
+              <>
+                {ctas}
+                {/* Everything else folds away. Each row states its own size so you
+                    know what's behind it before you open it. */}
+                {sections.map((d) => cloneElement(d, { defaultOpen: d.props.label === picked }))}
+              </>
             )}
           </div>
         )}

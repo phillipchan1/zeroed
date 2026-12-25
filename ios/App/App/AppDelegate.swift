@@ -11,6 +11,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// Info.plist allows landscape because an unfolded iPhone Duo IS landscape: a
+    /// portrait-only app can't use that screen. Ordinary iPhones stay portrait, as
+    /// they always were. Told apart by the screen's short side in points: 440 on
+    /// the biggest slab iPhone, 466 on a closed Duo, 669 open.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        let screen = (window?.windowScene?.screen ?? UIScreen.main).bounds
+        return min(screen.width, screen.height) > 450 ? .all : .portrait
+    }
+
     func applicationWillResignActive(_ application: UIApplication) {
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.

@@ -443,7 +443,7 @@ export function Row({ title, sub, value, onClick, leading, chevron = true }: Row
 
 // ---- Disclosure — detail that stays folded until asked for ------------------
 
-interface DisclosureProps {
+export interface DisclosureProps {
   label: string
   meta?: ReactNode
   defaultOpen?: boolean
@@ -470,6 +470,25 @@ export function Disclosure({ label, meta, defaultOpen = false, children }: Discl
       </button>
       {open && <div className="disclosure__body">{children}</div>}
     </div>
+  )
+}
+
+// ---- DetailPage — the right-hand page where there are two -------------------
+
+interface DetailPageProps { title: string; children: ReactNode; actions?: ReactNode }
+
+/**
+ * What a Sheet shows, standing still: the detail of whatever is picked on the
+ * left page. Scrolls on its own, with its actions pinned at the bottom. Give it a
+ * `key` per item, so a new pick starts at the top.
+ */
+export function DetailPage({ title, children, actions }: DetailPageProps) {
+  return (
+    <section className="detail" aria-label={title}>
+      <h2 className="detail__title">{title}</h2>
+      <div className="detail__body">{children}</div>
+      {actions && <div className="detail__actions">{actions}</div>}
+    </section>
   )
 }
 

@@ -73,9 +73,20 @@ if (plist) {
     ok('Info.plist versions come from Xcode build settings (CI stamps them)')
   } else fail('Info.plist version keys')
 
-  if (/<key>UIRequiresFullScreen<\/key>\s*<true\/>/.test(plist)) {
-    ok('Info.plist UIRequiresFullScreen=true (ITMS-90474, portrait-only iPad)')
-  } else fail('Info.plist UIRequiresFullScreen')
+  // An unfolded iPhone Duo is a landscape screen, so portrait-only can't fill it.
+  // iPad: Apple wants either all four orientations or UIRequiresFullScreen
+  // (ITMS-90474), and full-screen-only is what stops an app resizing on unfold.
+  const orientations = (key) =>
+    [...(plist.match(new RegExp(`<key>${key}</key>\\s*<array>([\\s\\S]*?)</array>`))?.[1] ?? '').matchAll(/UIInterfaceOrientation(\w+)/g)].map((m) => m[1])
+  if (['Portrait', 'LandscapeLeft', 'LandscapeRight'].every((o) => orientations('UISupportedInterfaceOrientations').includes(o))) {
+    ok('Info.plist lets iPhone go landscape (unfolded Duo)')
+  } else fail('Info.plist UISupportedInterfaceOrientations', 'portrait-only cannot fill an unfolded iPhone Duo')
+  if (orientations('UISupportedInterfaceOrientations~ipad').length === 4 && !plist.includes('UIRequiresFullScreen')) {
+    ok('Info.plist iPad has all four orientations, no UIRequiresFullScreen (ITMS-90474)')
+  } else fail('Info.plist iPad orientations', 'needs all four, without UIRequiresFullScreen')
+  if ((read('ios/App/App/AppDelegate.swift') ?? '').includes('supportedInterfaceOrientationsFor')) {
+    ok('AppDelegate keeps ordinary iPhones portrait')
+  } else fail('AppDelegate supportedInterfaceOrientationsFor', 'without it every iPhone starts rotating')
 
   const swift = read('ios/App/App/AppDelegate.swift') ?? ''
   if (
